@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TheSoumenMondal/captionary/releases/latest/download/Captionary.zip"><strong>Download Captionary.zip (v1.0.0)</strong></a>
+  <a href="https://github.com/TheSoumenMondal/captionary/releases/latest/download/Captionary.zip"><strong>Download Captionary.zip (v1.0.1)</strong></a>
   ·
   <a href="https://github.com/TheSoumenMondal/captionary/releases/latest">Release Notes</a>
   ·
