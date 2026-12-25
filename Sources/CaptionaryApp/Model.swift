@@ -1,5 +1,6 @@
 import CaptionaryCore
 import ServiceManagement
+import Sparkle
 import SwiftUI
 
 @Observable @MainActor final class Model {
@@ -58,9 +59,9 @@ import SwiftUI
   var total = 0
   var done = 0
   var failed = 0
-  var updateStatus: UpdateStatus = .idle
-  @ObservationIgnored var updateTask: Task<Void, Never>?
-  @ObservationIgnored var updateResetTask: Task<Void, Never>?
+  @ObservationIgnored lazy var sparkle = SPUUpdater(
+    hostBundle: .main, applicationBundle: .main, userDriver: updates, delegate: nil)
+  @ObservationIgnored lazy var updates = UpdateDriver(model: self)
   var stage = Stage.reading
   var preparingNames = false
   var proposals = [Shot]()

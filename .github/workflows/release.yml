@@ -111,6 +111,12 @@ jobs:
           echo "--- Artifacts ---"
           ls -lh dist/
 
+      - name: Sign and verify Sparkle update feed
+        env:
+          CAPTIONARY_SPARKLE_KEY: ${{ secrets.CAPTIONARY_SPARKLE_KEY }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: bash scripts/appcast.sh "$VERSION"
+
       - name: Attest build provenance
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -118,6 +124,7 @@ jobs:
           subject-path: |
             dist/${{ steps.version.outputs.dmg_name }}
             dist/SHA256SUMS.txt
+            dist/appcast.xml
 
       - name: Publish GitHub Release
         if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || inputs.publish_release == true
@@ -133,6 +140,10 @@ jobs:
           > **Signing notice:** This release is **ad-hoc signed** and **not notarized by Apple** (no paid Apple Developer certificate).
           > macOS Gatekeeper may display an unverified developer warning on first launch.
           > See [INSTALLATION.md](https://github.com/${{ github.repository }}/blob/main/INSTALLATION.md) for verification, installation, Gatekeeper details, and source-build instructions.
+
+          ### Updating Captionary
+          - From v1.0.5 or earlier, quit Captionary with **⌘Q**, then drag the new app into Applications and choose **Replace**.
+          - For subsequent updates, choose **Check for Updates** and **Update & Restart** in the sidebar. Captionary verifies the signed update before installing it.
 
           ### Requirements
           - Mac with **Apple Silicon (\`arm64\`)** — Intel Macs are not supported (Apple Intelligence / macOS 27 requirement)
@@ -153,6 +164,7 @@ jobs:
             "$VERSION"
             "dist/${DMG_NAME}"
             "dist/SHA256SUMS.txt"
+            "dist/appcast.xml"
             --verify-tag
             --title "Captionary ${VERSION}"
             --notes-file "$notes_file"

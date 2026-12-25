@@ -49,6 +49,14 @@ rm -rf "$app"
 mkdir -p "$app/Contents/"{MacOS,Resources}
 
 install -m755 "$bin/$executable" "$app/Contents/MacOS/$executable"
+# SwiftPM links Sparkle next to its executable. Embed the whole framework,
+# including its updater and installer XPC service, in the distributed bundle.
+framework="$app/Contents/Frameworks/Sparkle.framework"
+mkdir -p "$app/Contents/Frameworks"
+sparkle=(.build/artifacts/*/Sparkle)
+ditto "${sparkle[0]}/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$framework"
+cp "${sparkle[0]}/LICENSE" "$app/Contents/Resources/Sparkle-LICENSE"
+install_name_tool -add_rpath '@executable_path/../Frameworks' "$app/Contents/MacOS/$executable"
 cp "$plist" "$app/Contents/Info.plist"
 cp "$icon" "$app/Contents/Resources/AppIcon.icns"
 
@@ -75,27 +83,23 @@ if [[ "$config" == "release" ]]; then
   fi
 fi
 
-# Sign nested executables/libraries/frameworks inside-out if any are added later.
+# Keep the verified Sparkle signatures for ad-hoc builds. Re-sign inside out for a custom identity.
 sign_identity="${SIGN_IDENTITY:--}"
 sign_flags=(--force --sign "$sign_identity" --timestamp=none)
 
-if [[ -d "$app/Contents/Frameworks" ]]; then
-  while IFS= read -r -d '' nested; do
-    codesign "${sign_flags[@]}" "$nested"
-  done < <(find "$app/Contents/Frameworks" -depth \( -name "*.dylib" -o -name "*.framework" -o -name "*.appex" -o -name "*.xpc" \) -print0)
+if [[ "$sign_identity" != "-" ]]; then
+  for child in "$framework"/XPCServices/*.xpc "$framework/Autoupdate" "$framework/Updater.app"; do
+    codesign "${sign_flags[@]}" --preserve-metadata=entitlements "$child"
+  done
+  codesign "${sign_flags[@]}" "$framework"
 fi
-
-if [[ -d "$app/Contents/Helpers" ]]; then
-  while IFS= read -r -d '' helper; do
-    codesign "${sign_flags[@]}" "$helper"
-  done < <(find "$app/Contents/Helpers" -depth -type f -perm -u+x -print0)
-fi
+codesign --verify --deep --strict "$framework"
 
 # Sign the app bundle itself with entitlements (ad-hoc by default).
 codesign "${sign_flags[@]}" --entitlements "$entitlements" "$app"
 
 # Verify code signature integrity and entitlements.
-codesign --verify --strict --verbose=2 "$app"
+codesign --verify --deep --strict --verbose=2 "$app"
 codesign -d --entitlements - "$app" >/dev/null 2>&1 || {
   echo "Error: Failed to read entitlements from signed bundle." >&2
   exit 1

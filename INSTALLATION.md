@@ -39,7 +39,7 @@ Download both files from the release assets (where `vX.Y.Z` is the version numbe
 7. **Grant only the needed permissions:** Choose a screenshot folder when prompted. Captionary only accesses folders you explicitly select via the system picker.
 8. **Optional — point macOS screenshots to that folder:** Press **Shift–Command–5**, choose **Options → Save to → Other Location**, and select the same folder.
 
-All runtime dependencies are built into macOS 27. You do not need Xcode, Homebrew, Swift, or any separate installer.
+Captionary includes the Sparkle update framework. You do not need Xcode, Homebrew, Swift, or any separate installer.
 
 ## Verify Download Integrity
 
@@ -91,7 +91,13 @@ If you prefer **not** to run an unnotarized binary downloaded from the internet,
 
 ## Updating Captionary
 
-**From the app:** Click **Check for Updates** at the bottom of the left sidebar. Captionary checks the latest stable GitHub release, downloads the Apple Silicon DMG to **Downloads**, verifies its SHA-256 against `SHA256SUMS.txt`, and opens the styled Finder installer window. Quit Captionary (`⌘Q`), then drag the new **Captionary.app** onto **Applications** and choose **Replace**. Eject the DMG and relaunch Captionary.
+**From the app**
+
+1. Open the installed copy of Captionary in Applications. Choose **Check for Updates** at the bottom of the sidebar.
+2. If a newer version is available, choose **Update & Restart**. Finish or cancel pending jobs and resolve any open edits first. Choose **Later** to defer.
+3. Sparkle verifies the signed update feed and installer, installs the new version, and reopens Captionary. Approve any macOS prompts. If a check fails, choose **Try Again** or use the manual steps below.
+
+**Upgrading from v1.0.5 or earlier** requires one last manual install. Older builds may download and open the DMG but cannot replace the app. Use **Quit Captionary** (`⌘Q`) before replacing it. Closing the window keeps it running in the background.
 
 **Manually:** Download the latest `Captionary-vX.Y.Z-arm64.dmg` and `SHA256SUMS.txt`, verify with `shasum -a 256 -c SHA256SUMS.txt`, then open the DMG and drag **Captionary.app** to **Applications**, choosing **Replace**.
 

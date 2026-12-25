@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TheSoumenMondal/captionary/releases/latest/download/Captionary-v1.0.5-arm64.dmg"><strong>Download Captionary v1.0.5 (.dmg)</strong></a>
+  <a href="https://github.com/TheSoumenMondal/captionary/releases/latest/download/Captionary-v1.0.6-arm64.dmg"><strong>Download Captionary v1.0.6 (.dmg)</strong></a>
   ·
   <a href="https://github.com/TheSoumenMondal/captionary/releases/latest">All Release Assets</a>
   ·
@@ -20,7 +20,7 @@
 
 ---
 
-Captionary watches your screenshot folders, uses Apple's on-device `SystemLanguageModel` and Vision to understand each capture, renames files cleanly, and indexes their text and descriptions in SQLite FTS5—with zero third-party packages and no image or text uploads. Network access is used only when you request a GitHub release check.
+Captionary watches your screenshot folders, uses Apple's on-device `SystemLanguageModel` and Vision to understand each capture, renames files cleanly, and indexes their text and descriptions in SQLite FTS5. Your images and text stay on your Mac. Captionary uses [Sparkle](https://sparkle-project.org/) to check for and install GitHub releases when you request an update.
 
 ## Features
 
@@ -28,7 +28,7 @@ Captionary watches your screenshot folders, uses Apple's on-device `SystemLangua
 - **Per-folder Auto-Rename:** Watch multiple folders with compact chips and independent Auto-Rename switches. Existing files keep their names when you add a folder.
 - **Full-text search:** SQLite FTS5 indexes recognized text, AI descriptions, tags, and filenames with highlighted snippets, filters, and saved searches. Index existing images without renaming them.
 - **Bulk & Finder renaming:** Drag and drop images/folders, press `⌘I`, multi-select in the library, or use **Finder → Services → Rename Photos with Captionary** to preview and apply names across folders. Supports PNG, JPEG, HEIC, TIFF, GIF, and WebP.
-- **Native macOS workspace:** Compact grid and list views, Quick Look preview (`Space` / double-click), arrow-key navigation, **Needs Review**, **Collections**, menu bar controls, an animated bottom-left progress indicator, and a one-click GitHub release checker that verifies installer SHA-256 before opening it.
+- **Native macOS workspace:** Compact grid and list views, Quick Look preview (`Space` / double-click), arrow-key navigation, **Needs Review**, **Collections**, menu bar controls, an animated bottom-left progress indicator, and signed in-app updates with **Update & Restart**.
 - **Privacy & file safety:** App-sandboxed with security-scoped bookmarks, exclusive renames (never overwrites), extended-attribute loop protection, Undo to original filenames, Move to Trash with confirmation, and deterministic filtering for credentials, payment cards, and IDs.
 
 ## Supported Platforms
@@ -47,7 +47,7 @@ You do **not** need Xcode, developer tools, or an Apple Developer account to ins
 
 Open the [latest GitHub Release](https://github.com/TheSoumenMondal/captionary/releases/latest) and download both files:
 
-- **`Captionary-v1.0.5-arm64.dmg`** (or the newest `Captionary-vX.Y.Z-arm64.dmg`)
+- **`Captionary-v1.0.6-arm64.dmg`** (or the newest `Captionary-vX.Y.Z-arm64.dmg`)
 - **`SHA256SUMS.txt`** *(optional, for verifying download integrity)*
 
 > **Tip:** To check if your Mac uses Apple Silicon, click the Apple menu (** → About This Mac**) and look for **Chip: Apple M1** (or M2, M3, M4, etc.). Intel Macs are not supported.
@@ -61,13 +61,13 @@ cd ~/Downloads
 shasum -a 256 -c SHA256SUMS.txt
 ```
 
-Confirm the output ends with **`OK`** (for example, `Captionary-v1.0.5-arm64.dmg: OK`). Do not open the installer if it says `FAILED`.
+Confirm the output ends with **`OK`** (for example, `Captionary-v1.0.6-arm64.dmg: OK`). Do not open the installer if it says `FAILED`.
 
 > **Note:** A matching SHA-256 checksum confirms **download integrity** (the file matches what GitHub Actions built). It does **not** mean the app is notarized by Apple.
 
 ### 3. Install Captionary
 
-1. Double-click **`Captionary-v1.0.5-arm64.dmg`** in your **Downloads** folder.
+1. Double-click **`Captionary-v1.0.6-arm64.dmg`** in your **Downloads** folder.
 2. In the window that opens, **drag `Captionary.app` onto the `Applications` folder shortcut**.
    - *(No admin password? You can copy it into `~/Applications` instead.)*
 3. Right-click the mounted **Captionary** disk icon on your Desktop or in Finder's sidebar and select **Eject**.
@@ -98,7 +98,8 @@ Captionary never disables Gatekeeper, strips quarantine attributes automatically
 
 ### Updating & Uninstalling
 
-- **Update from the app:** Click **Check for Updates** at the bottom of the left sidebar. Captionary checks the latest stable GitHub release, downloads the Apple Silicon installer to **Downloads**, verifies its SHA-256 against the release checksum, and opens the styled installer window. Quit Captionary (`⌘Q`), then drag **Captionary.app** onto **Applications** and choose **Replace**. Your history, index, and settings are kept. You can also download the `.dmg` manually from the [latest release](https://github.com/TheSoumenMondal/captionary/releases/latest).
+- **Update from the app** by choosing **Check for Updates** in the sidebar, then **Update & Restart** or **Later**. Finish pending jobs and edits first. Captionary verifies the signed feed and installer, installs the new version, and reopens your library.
+- **Upgrading from v1.0.5 or earlier?** Install the first version with Sparkle [manually](INSTALLATION.md#updating-captionary) once. Older versions can only open the disk image.
 - **Uninstall:** Quit Captionary and drag **Captionary.app** from **Applications** to the **Trash**. Your screenshots are never deleted. *(Optional: remove `~/Library/Containers/com.soumen.Captionary` to clear saved preferences and the search index.)*
 
 For full troubleshooting, provenance attestation verification (`gh attestation verify`), and known limitations, see **[INSTALLATION.md](INSTALLATION.md)**.
@@ -106,6 +107,8 @@ For full troubleshooting, provenance attestation verification (`gh attestation v
 ## Build from Source
 
 Requires **Apple Silicon**, **macOS 27**, and **Xcode Command Line Tools** with Swift 6.4 (no Xcode IDE required).
+
+SwiftPM downloads the pinned Sparkle binary on the first build and verifies its checksum.
 
 ```sh
 git clone https://github.com/TheSoumenMondal/captionary.git
@@ -119,6 +122,7 @@ make run
 | `make build` | Builds, bundles, ad-hoc signs, and verifies `.build/debug/Captionary.app` |
 | `make run` | Builds and opens the debug `.app` via Launch Services |
 | `make test` | Runs the standalone `CaptionaryTests` executable |
+| `python3 scripts/test-update.py` | Exercises a signed update and relaunch using disposable sandboxed builds. Use `--tamper feed` or `--tamper dmg` to test rejection. |
 | `make release` | Produces, signs, and verifies `.build/release/Captionary.app` |
 | `make dmg` | Builds release `.app`, packages `dist/Captionary-v<version>-arm64.dmg`, and writes `dist/SHA256SUMS.txt` |
 | `make verify` | Re-verifies `dist/SHA256SUMS.txt` and `hdiutil verify` on the DMG |
@@ -145,16 +149,22 @@ Verify available signing identities with `security find-identity -v -p codesigni
 
 GitHub Actions (`.github/workflows/release.yml`) automatically builds, tests, ad-hoc signs, packages the DMG, verifies integrity, generates SHA-256 checksums, attaches build provenance attestations, and publishes a GitHub Release on every version tag:
 
-1. Update `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/Info.plist` (must match the tag).
+1. Set `CFBundleShortVersionString` to the tag without its leading `v` and **increment** `CFBundleVersion` in `Resources/Info.plist`. Sparkle compares build numbers.
 2. Commit and push to `main`.
 3. Tag and push:
 
 ```sh
-git tag v1.0.5
-git push origin v1.0.5
+git tag v1.0.6
+git push origin v1.0.6
 ```
 
 You can also run the workflow manually via **Actions → Release macOS App → Run workflow** (`workflow_dispatch`) to dry-run the build without publishing.
+
+### Update signing
+
+The workflow uses the encrypted repository secret `CAPTIONARY_SPARKLE_KEY` to sign the DMG and `appcast.xml`. The matching public key is in `SUPublicEDKey`. The feed is served from the latest stable GitHub release. Keep the private key out of Git and retain a secure backup. Changing it without a migration will prevent older installations from verifying updates.
+
+To verify locally, run `make dmg` then `bash scripts/appcast.sh` on a Mac with the signing key in Keychain under the Sparkle account `com.soumen.Captionary`. The script checks the DMG signature against the public key and verifies the signed feed. Sparkle signing is separate from Apple notarization.
 
 ## Project Structure
 
@@ -174,6 +184,8 @@ captionary/
 │   ├── Captionary.entitlements   # App Sandbox & user-selected file access
 │   └── Info.plist                # Bundle metadata & Finder Service
 ├── scripts/
+│   ├── appcast.sh                # Signs the DMG and generates the signed Sparkle feed
+│   ├── test-update.py            # Isolated update, relaunch and signature tests
 │   ├── bundle.sh                 # Builds, validates, and signs Captionary.app
 │   ├── package-dmg.sh            # Packages and verifies DMG + SHA256SUMS.txt
 │   ├── Icon.swift                # Generates AppIcon assets with AppKit

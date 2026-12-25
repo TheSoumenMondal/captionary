@@ -2,10 +2,46 @@
   import SwiftUI
   import CaptionaryCore
   extension Model {
+    private func smokeUpdate(token: String) async throws {
+      let result = FileManager.default.temporaryDirectory.appendingPathComponent(token)
+      let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+      updates.check()
+      var last: UpdateStatus?
+      for _ in 0..<350 {
+        try await Task.sleep(for: .milliseconds(100))
+        let status = updates.status
+        if status != last {
+          last = status
+          print("Update test", build ?? "", status)
+          try "\(build ?? "") \(status)".write(to: result, atomically: true, encoding: .utf8)
+        }
+        switch status {
+        case .available where build == "1":
+          preparingNames = true
+          updates.install()
+          guard updates.status == status else { return }
+          preparingNames = false
+          updates.install()
+        case .upToDate where build == "2":
+          try await Task.sleep(for: .seconds(3.5))
+          if updates.status == .idle {
+            try "Restarted and up to date".write(to: result, atomically: true, encoding: .utf8)
+          }
+          return
+        case .failed: return
+        default: break
+        }
+      }
+    }
+
     func smoke() async {
       guard Bundle.main.bundleIdentifier == "com.soumen.Captionary.Smoke" else { return }
       defer { NSApp.terminate(nil) }
       do {
+        if let token = Bundle.main.infoDictionary?["CaptionaryUpdateTest"] as? String {
+          try await smokeUpdate(token: token)
+          return
+        }
         if CommandLine.arguments.contains("--check-bookmark") {
           guard let data = UserDefaults.standard.data(forKey: "smokeBookmark") else { return }
           var saved = try JSONDecoder().decode(Folder.self, from: data)
