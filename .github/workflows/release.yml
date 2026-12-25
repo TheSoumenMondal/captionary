@@ -1,0 +1,164 @@
+name: Release macOS App
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version label to package (e.g. v1.0.2). Defaults to Info.plist version.'
+        required: false
+        type: string
+      publish_release:
+        description: 'Create/publish a GitHub Release (requires an existing matching tag).'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build, Verify & Release (arm64)
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate toolchain and architecture
+        run: |
+          set -euo pipefail
+          arch="$(uname -m)"
+          echo "Architecture: $arch"
+          echo "macOS: $(sw_vers -productVersion)"
+          echo "Xcode/CLT: $(xcode-select -p)"
+          swift --version
+          sdk_version="$(xcrun --show-sdk-version)"
+          echo "SDK version: $sdk_version"
+
+          if [[ "$arch" != "arm64" ]]; then
+            echo "::error::Captionary requires an Apple Silicon (arm64) runner; got $arch."
+            exit 1
+          fi
+
+          sdk_major="${sdk_version%%.*}"
+          if (( sdk_major < 27 )); then
+            echo "::error::Captionary requires macOS 27 SDK or newer; got $sdk_version."
+            exit 1
+          fi
+
+          for tool in hdiutil codesign plutil shasum ditto; do
+            command -v "$tool" >/dev/null || { echo "::error::Missing required tool: $tool"; exit 1; }
+          done
+
+      - name: Resolve and validate release version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          app_version="$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)"
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            version="$REF_NAME"
+          elif [[ -n "$INPUT_VERSION" ]]; then
+            version="$INPUT_VERSION"
+          else
+            version="v${app_version}"
+          fi
+
+          version_no_v="${version#v}"
+          if [[ "$version_no_v" != "$app_version" && "$version_no_v" != "$app_version-"* ]]; then
+            echo "::error::Release version '$version' does not match Resources/Info.plist CFBundleShortVersionString '$app_version'."
+            exit 1
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "app_version=$app_version" >> "$GITHUB_OUTPUT"
+          echo "dmg_name=Captionary-${version}-arm64.dmg" >> "$GITHUB_OUTPUT"
+          echo "Resolved release version: $version (app bundle: $app_version)"
+
+      - name: Run unit and safety tests
+        run: make test
+
+      - name: Build and ad-hoc sign release app bundle
+        run: make release
+
+      - name: Package and verify DMG installer and SHA-256 checksums
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          bash scripts/package-dmg.sh "$VERSION"
+          echo "--- Checksums ---"
+          cat dist/SHA256SUMS.txt
+          echo "--- Artifacts ---"
+          ls -lh dist/
+
+      - name: Attest build provenance
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/${{ steps.version.outputs.dmg_name }}
+            dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || inputs.publish_release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          DMG_NAME: ${{ steps.version.outputs.dmg_name }}
+        run: |
+          set -euo pipefail
+          checksum="$(awk '{print $1}' dist/SHA256SUMS.txt)"
+          notes_file="$(mktemp)"
+          cat > "$notes_file" <<EOF
+          > **Signing notice:** This release is **ad-hoc signed** and **not notarized by Apple** (no paid Apple Developer certificate).
+          > macOS Gatekeeper may display an unverified developer warning on first launch.
+          > See [INSTALLATION.md](https://github.com/${{ github.repository }}/blob/main/INSTALLATION.md) for verification, installation, Gatekeeper details, and source-build instructions.
+
+          ### Requirements
+          - Mac with **Apple Silicon (\`arm64\`)** — Intel Macs are not supported (Apple Intelligence / macOS 27 requirement)
+          - **macOS 27.0 or later** with Apple Intelligence enabled
+
+          ### Download & Verify
+          - **Installer:** \`${DMG_NAME}\`
+          - **SHA-256:** \`${checksum}\`
+
+          \`\`\`sh
+          shasum -a 256 -c SHA256SUMS.txt
+          \`\`\`
+
+          ---
+          EOF
+
+          prerelease_flag=()
+          if [[ "$VERSION" == *-* ]]; then
+            prerelease_flag+=(--prerelease)
+          fi
+
+          gh release create "$VERSION" \
+            "dist/${DMG_NAME}" \
+            "dist/SHA256SUMS.txt" \
+            --verify-tag \
+            --title "Captionary ${VERSION}" \
+            --notes-file "$notes_file" \
+            --generate-notes \
+            "${prerelease_flag[@]}"
