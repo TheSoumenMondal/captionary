@@ -141,7 +141,7 @@ Output is written to `dist/Captionary-v<version>-arm64.dmg` and `dist/SHA256SUMS
 
 ## Testing Status & Known Limitations
 
-- **Verified locally** on Apple Silicon (`arm64`) running macOS 27.3.1: unit/safety tests, release build, ad-hoc code signing, entitlements verification, DMG creation, `hdiutil verify`, read-only DMG mount verification, embedded app signature check, and SHA-256 verification.
+- **Verified locally** on Apple Silicon (`arm64`) running macOS 27.3.1: unit/safety tests, release build, ad-hoc code signing, entitlements verification, DMG creation (`diskutil image`), `hdiutil verify`, read-only DMG mount verification, embedded app signature check, and SHA-256 verification.
 - **Not yet tested on a separate clean Mac** without developer tools installed.
 - **Not supported:** Intel (`x86_64`) Macs and macOS versions earlier than macOS 27.0.
 - **Not notarized:** Ad-hoc signing only; macOS may show a Gatekeeper warning on first launch.

@@ -3,7 +3,6 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-plist="Resources/Info.plist"
 icon="Resources/AppIcon.icns"
 bin=$(swift build -c release --show-bin-path)
 app="$bin/Captionary.app"
@@ -37,12 +36,12 @@ checksum_path="$dist_dir/SHA256SUMS.txt"
 
 work_dir=$(mktemp -d)
 mount_dir=""
-rw_dmg="$work_dir/Captionary-rw.dmg"
+raw_dmg="$work_dir/Captionary-rw.dmg"
 stage_dir="$work_dir/stage"
 
 cleanup() {
   if [[ -n "$mount_dir" && -d "$mount_dir" ]]; then
-    hdiutil detach "$mount_dir" -quiet >/dev/null 2>&1 || hdiutil detach "$mount_dir" -force -quiet >/dev/null 2>&1 || true
+    diskutil eject "$mount_dir" >/dev/null 2>&1 || hdiutil detach "$mount_dir" -force -quiet >/dev/null 2>&1 || true
   fi
   rm -rf "$work_dir"
 }
@@ -53,39 +52,54 @@ ditto "$app" "$stage_dir/Captionary.app"
 ln -s /Applications "$stage_dir/Applications"
 cp "$icon" "$stage_dir/.VolumeIcon.icns"
 
-# Create a temporary read-write disk image to apply the custom volume icon cleanly.
-hdiutil create \
-  -volname "Captionary" \
-  -srcfolder "$stage_dir" \
-  -fs HFS+ \
-  -format UDRW \
-  -ov \
-  "$rw_dmg" >/dev/null
-
-mount_dir="$work_dir/mount"
-mkdir -p "$mount_dir"
-hdiutil attach "$rw_dmg" -readwrite -noverify -nobrowse -mountpoint "$mount_dir" >/dev/null
-
-if command -v SetFile >/dev/null 2>&1; then
-  SetFile -c icnC "$mount_dir/.VolumeIcon.icns" >/dev/null 2>&1 || true
-  SetFile -a C "$mount_dir" >/dev/null 2>&1 || true
-fi
-
-sync
-hdiutil detach "$mount_dir" >/dev/null
-mount_dir=""
-
-# Convert to compressed, read-only UDZO image suitable for distribution.
 rm -f "$dmg_path"
-hdiutil convert "$rw_dmg" -format UDZO -imagekey zlib-level=9 -ov -o "$dmg_path" >/dev/null
 
-# Verify DMG integrity.
-hdiutil verify "$dmg_path" >/dev/null
+# Prefer modern 'diskutil image' (macOS 27+) to avoid hdiutil deprecation warnings.
+if diskutil image --help >/dev/null 2>&1; then
+  diskutil image create from --format RAW --volumeName "Captionary" "$stage_dir" "$raw_dmg" >/dev/null
+  mount_dir="$work_dir/mount"
+  mkdir -p "$mount_dir"
+  diskutil image attach --nobrowse --mountPoint "$mount_dir" "$raw_dmg" >/dev/null
+  if command -v SetFile >/dev/null 2>&1; then
+    SetFile -c icnC "$mount_dir/.VolumeIcon.icns" >/dev/null 2>&1 || true
+    SetFile -a C "$mount_dir" >/dev/null 2>&1 || true
+  fi
+  sync
+  diskutil eject "$mount_dir" >/dev/null
+  mount_dir=""
 
-# Mount read-only and verify packaged app, symlink, version, and code signature.
-mount_dir="$work_dir/verify"
-mkdir -p "$mount_dir"
-hdiutil attach "$dmg_path" -readonly -noverify -nobrowse -mountpoint "$mount_dir" >/dev/null
+  diskutil image create from --format UDZO "$raw_dmg" "$dmg_path" >/dev/null
+  hdiutil verify "$dmg_path" >/dev/null
+
+  mount_dir="$work_dir/verify"
+  mkdir -p "$mount_dir"
+  diskutil image attach --readOnly --nobrowse --mountPoint "$mount_dir" "$dmg_path" >/dev/null
+else
+  hdiutil create \
+    -volname "Captionary" \
+    -srcfolder "$stage_dir" \
+    -fs HFS+ \
+    -format UDRW \
+    -ov \
+    "$raw_dmg" >/dev/null
+  mount_dir="$work_dir/mount"
+  mkdir -p "$mount_dir"
+  hdiutil attach "$raw_dmg" -readwrite -noverify -nobrowse -mountpoint "$mount_dir" >/dev/null
+  if command -v SetFile >/dev/null 2>&1; then
+    SetFile -c icnC "$mount_dir/.VolumeIcon.icns" >/dev/null 2>&1 || true
+    SetFile -a C "$mount_dir" >/dev/null 2>&1 || true
+  fi
+  sync
+  hdiutil detach "$mount_dir" >/dev/null
+  mount_dir=""
+
+  hdiutil convert "$raw_dmg" -format UDZO -imagekey zlib-level=9 -ov -o "$dmg_path" >/dev/null
+  hdiutil verify "$dmg_path" >/dev/null
+
+  mount_dir="$work_dir/verify"
+  mkdir -p "$mount_dir"
+  hdiutil attach "$dmg_path" -readonly -noverify -nobrowse -mountpoint "$mount_dir" >/dev/null
+fi
 
 if [[ ! -d "$mount_dir/Captionary.app" ]]; then
   echo "Error: Captionary.app is missing from the DMG." >&2
@@ -103,7 +117,11 @@ if [[ "$dmg_app_version" != "$app_version" ]]; then
 fi
 
 codesign --verify --strict --verbose=2 "$mount_dir/Captionary.app"
-hdiutil detach "$mount_dir" >/dev/null
+if diskutil image --help >/dev/null 2>&1; then
+  diskutil eject "$mount_dir" >/dev/null
+else
+  hdiutil detach "$mount_dir" >/dev/null
+fi
 mount_dir=""
 
 # Generate and verify SHA-256 checksums using basenames so users can verify directly.
