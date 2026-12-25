@@ -20,15 +20,39 @@ enum LibraryOrder: String, CaseIterable {
 
 extension Model {
   var currentFolder: Folder? { watched.first { $0.id == folderFilter } }
+  private func animateNavigation(_ update: () -> Void) {
+    if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+      update()
+    } else {
+      withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+        update()
+      }
+    }
+  }
+  func openPage(_ p: Page) {
+    animateNavigation {
+      page = p
+      if p == .overview { folderFilter = nil }
+      if p == .collections { collection = "" }
+      selected.removeAll()
+      preview = nil
+    }
+  }
   func focusFolder(_ folder: Folder?) {
-    page = .overview
-    folderFilter = folder?.id
-    selected.removeAll()
+    animateNavigation {
+      page = .overview
+      folderFilter = folder?.id
+      selected.removeAll()
+      preview = nil
+    }
   }
   func chooseTag(_ tag: String) {
-    collection = tag
-    page = .collections
-    selected.removeAll()
+    animateNavigation {
+      collection = tag
+      page = .collections
+      selected.removeAll()
+      preview = nil
+    }
   }
   var tagCounts: [String: Int] {
     shots.reduce(into: [:]) { counts, shot in
@@ -56,17 +80,32 @@ struct TagMark: View {
   }
 }
 
+private enum NavItem: Hashable {
+  case page(Page)
+  case tag(String)
+}
+
 struct Sidebar: View {
   @Bindable var m: Model
+  @Namespace private var navSelection
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  private var activeNav: NavItem {
+    if m.page == .collections && !m.collection.isEmpty {
+      return .tag(m.collection)
+    }
+    return .page(m.page ?? .overview)
+  }
+
   var body: some View {
     VStack(spacing: 0) {
       ScrollView {
         VStack(alignment: .leading, spacing: 3) {
           ForEach(Page.allCases) { p in
-            Button {
-              m.page = p
-              if p == .overview { m.focusFolder(nil) }
-              if p == .collections { m.chooseTag("") }
+            let item = NavItem.page(p)
+            let active = activeNav == item
+            SidebarRow(active: active, namespace: navSelection, reduceMotion: reduceMotion) {
+              m.openPage(p)
             } label: {
               HStack(spacing: 10) {
                 Image(systemName: p.icon).frame(width: 16)
@@ -79,8 +118,7 @@ struct Sidebar: View {
                   ).padding(.vertical, 1).background(.quaternary, in: .capsule)
                 }
               }
-            }.buttonStyle(
-              NavStyle(active: m.page == p && !(p == .collections && !m.collection.isEmpty)))
+            }
           }
           let counts = m.tagCounts
           if !counts.isEmpty {
@@ -88,37 +126,68 @@ struct Sidebar: View {
               .leading, 11
             ).padding(.top, 17).padding(.bottom, 3)
             ForEach(categories.filter { counts[$0] != nil }, id: \.self) { tag in
-              Button {
+              let item = NavItem.tag(tag)
+              let active = activeNav == item
+              SidebarRow(active: active, namespace: navSelection, reduceMotion: reduceMotion) {
                 m.chooseTag(tag)
               } label: {
                 HStack(spacing: 10) {
                   TagMark(tag: tag).frame(width: 16)
-                  Text(tag.capitalized)
-                  Spacer()
+                  Text(tag.capitalized).lineLimit(1)
+                  Spacer(minLength: 0)
                   Text(counts[tag, default: 0], format: .number).monospacedDigit().font(.caption)
                     .foregroundStyle(.secondary)
                 }
-              }.buttonStyle(NavStyle(active: m.page == .collections && m.collection == tag))
+              }
             }
           }
-        }.padding(.horizontal, 10).padding(.top, 6)
+        }
+        .padding(.horizontal, 10).padding(.top, 6)
+        .animation(
+          reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.86),
+          value: activeNav
+        )
       }
       ProgressPanel(m: m)
     }
   }
 }
 
-private struct NavStyle: ButtonStyle {
+private struct SidebarRow<Label: View>: View {
   let active: Bool
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label.font(.body.weight(active ? .semibold : .regular))
-      .padding(.horizontal, 11).frame(height: 31)
-      .background(
-        .primary.opacity(configuration.isPressed ? 0.14 : active ? 0.09 : 0),
-        in: .rect(cornerRadius: 8)
-      )
-      .contentShape(.rect)
-      .accessibilityAddTraits(active ? .isSelected : [])
+  let namespace: Namespace.ID
+  let reduceMotion: Bool
+  let action: () -> Void
+  @ViewBuilder let label: () -> Label
+  @ViewState private var hovered = false
+
+  var body: some View {
+    Button(action: action) {
+      label()
+        .font(.body.weight(active ? .semibold : .regular))
+        .foregroundStyle(active ? .primary : .secondary)
+        .padding(.horizontal, 11)
+        .frame(height: 31)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.rect(cornerRadius: 8))
+    }
+    .buttonStyle(.plain)
+    .background {
+      ZStack {
+        if hovered && !active {
+          RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .fill(.primary.opacity(0.05))
+        }
+        if active {
+          RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .fill(.primary.opacity(0.10))
+            .matchedGeometryEffect(id: "activeNavPill", in: namespace)
+        }
+      }
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: hovered)
+    }
+    .onHover { hovered = $0 }
+    .accessibilityAddTraits(active ? .isSelected : [])
   }
 }
 

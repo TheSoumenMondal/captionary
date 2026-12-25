@@ -71,6 +71,8 @@ struct Preferences: View {
         if m.preferencesTab == "General" {
           Section("General") {
             Toggle("Launch at Login", isOn: Binding(get: { m.launch }, set: m.login))
+            Text("Captionary keeps running in the background when its window is closed.")
+              .font(.callout).foregroundStyle(.secondary)
             Toggle(
               "Notify when processing finishes",
               isOn: Binding(get: { m.notify }, set: m.notifications))
@@ -172,7 +174,22 @@ struct Welcome: View {
 struct MenuContent: View {
   @Bindable var m: Model
   @Environment(\.openWindow) var openWindow
+  private var statusLabel: String {
+    if m.active != nil {
+      return "Processing \(min(m.done + 1, max(1, m.total))) of \(max(1, m.total))…"
+    }
+    if m.paused {
+      return "Paused · running in background"
+    }
+    let activeFolders = m.watched.filter { !$0.paused && m.watchers[$0.id] != nil }.count
+    if activeFolders > 0 {
+      return "Watching \(activeFolders) \(activeFolders == 1 ? "folder" : "folders") in background"
+    }
+    return "Running in background"
+  }
   var body: some View {
+    Text(statusLabel)
+    Divider()
     Button("Open Captionary") {
       openWindow(id: "library")
       NSApp.activate(ignoringOtherApps: true)

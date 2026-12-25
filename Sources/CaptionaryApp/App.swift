@@ -31,7 +31,7 @@ private enum WindowLayout {
 
 private struct WindowWidthClamp: NSViewRepresentable {
   func makeNSView(context: Context) -> ClampView { ClampView() }
-  func updateNSView(_ view: ClampView, context: Context) { view.apply() }
+  func updateNSView(_ view: ClampView, context: Context) {}
 
   final class ClampView: NSView {
     private weak var observedWindow: NSWindow?
@@ -92,8 +92,44 @@ private struct WindowWidthClamp: NSViewRepresentable {
   }
 }
 
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+  weak var model: Model?
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    if let model {
+      NSApp.servicesProvider = model.photoService
+      model.beginBackgroundActivity()
+    }
+  }
+
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+    false
+  }
+
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    if !flag {
+      if let reveal = model?.reveal {
+        reveal()
+      } else if let window = NSApp.windows.first(where: { $0.canBecomeMain }) {
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+      }
+    }
+    return true
+  }
+
+  func applicationWillTerminate(_ notification: Notification) {
+    model?.endBackgroundActivity()
+  }
+}
+
 @main struct Captionary: App {
+  @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
   let model = Model()
+
+  init() {
+    appDelegate.model = model
+  }
   var body: some Scene {
     Window("Captionary", id: "library") {
       Root(m: model)
@@ -117,7 +153,7 @@ private struct WindowWidthClamp: NSViewRepresentable {
       }
       CommandGroup(replacing: .appSettings) {
         Button("Settings…") {
-          model.page = .settings
+          model.openPage(.settings)
           model.reveal?()
         }.keyboardShortcut(",")
       }
@@ -126,28 +162,51 @@ private struct WindowWidthClamp: NSViewRepresentable {
     MenuBarExtra("Captionary", systemImage: "captions.bubble") { MenuContent(m: model) }
   }
 }
+@propertyWrapper struct ViewState<Value>: DynamicProperty {
+  private var storage: SwiftUI.State<Value>
+  init(wrappedValue: Value) {
+    storage = SwiftUI.State(initialValue: wrappedValue)
+  }
+  var wrappedValue: Value {
+    get { storage.wrappedValue }
+    nonmutating set { storage.wrappedValue = newValue }
+  }
+  var projectedValue: Binding<Value> { storage.projectedValue }
+}
+
 struct Root: View {
   @Environment(\.openWindow) private var openWindow
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @ViewState private var columnVisibility: NavigationSplitViewVisibility = .all
   @Bindable var m: Model
+  private var activePage: Page { m.page ?? .overview }
   var body: some View {
-    NavigationSplitView {
+    NavigationSplitView(columnVisibility: $columnVisibility) {
       Sidebar(m: m).navigationSplitViewColumnWidth(min: 184, ideal: 204, max: 232)
     } detail: {
-      Group {
-        if m.page == .history {
-          Browser(m: m, items: m.shots, title: "All images").padding()
-        } else if m.page == .search {
-          SearchView(m: m)
-        } else if m.page == .review {
-          ReviewView(m: m)
-        } else if m.page == .collections {
-          CollectionsView(m: m)
-        } else if m.page == .settings {
-          Preferences(m: m)
-        } else {
-          Overview(m: m)
+      ZStack {
+        Group {
+          switch activePage {
+          case .history:
+            Browser(m: m, items: m.shots, title: "All images").padding()
+          case .search:
+            SearchView(m: m)
+          case .review:
+            ReviewView(m: m)
+          case .collections:
+            CollectionsView(m: m)
+          case .settings:
+            Preferences(m: m)
+          case .overview:
+            Overview(m: m)
+          }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .compositingGroup()
+        .id(activePage)
+        .transition(reduceMotion ? .identity : .opacity)
       }
+      .animation(reduceMotion ? nil : .easeInOut(duration: 0.20), value: activePage)
       .frame(maxWidth: WindowLayout.maxContentWidth, maxHeight: .infinity)
       .padding([.horizontal, .bottom], 8)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -161,7 +220,7 @@ struct Root: View {
       }
       .toolbar {
         ToolbarItemGroup(placement: .primaryAction) {
-          Button("Find", systemImage: "magnifyingglass") { m.page = .search }.keyboardShortcut(
+          Button("Find", systemImage: "magnifyingglass") { m.openPage(.search) }.keyboardShortcut(
             "f", modifiers: .command
           ).help("Search screenshots")
         }
@@ -171,8 +230,8 @@ struct Root: View {
         return true
       }
       .onChange(of: m.page) {
-        m.selected = []
-        m.preview = nil
+        if !m.selected.isEmpty { m.selected = [] }
+        if m.preview != nil { m.preview = nil }
       }
       .sheet(
         isPresented: $m.welcome,

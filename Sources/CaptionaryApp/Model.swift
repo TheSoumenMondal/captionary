@@ -19,7 +19,24 @@ import SwiftUI
   var shots = [Shot]()
   var watchers = [UUID: Watcher]()
   @ObservationIgnored var reveal: (() -> Void)?
+  @ObservationIgnored private var backgroundActivity: NSObjectProtocol?
   @ObservationIgnored lazy var photoService = PhotoService(self)
+
+  func beginBackgroundActivity() {
+    guard Bundle.main.bundleIdentifier != "com.soumen.Captionary.Smoke",
+      backgroundActivity == nil
+    else { return }
+    backgroundActivity = ProcessInfo.processInfo.beginActivity(
+      options: .userInitiatedAllowingIdleSystemSleep,
+      reason: "Monitoring watched folders and auto-renaming screenshots")
+  }
+
+  func endBackgroundActivity() {
+    if let backgroundActivity {
+      ProcessInfo.processInfo.endActivity(backgroundActivity)
+      self.backgroundActivity = nil
+    }
+  }
   var contentTitles = UserDefaults.standard.object(forKey: "contentTitles") as? Bool ?? true {
     didSet { UserDefaults.standard.set(contentTitles, forKey: "contentTitles") }
   }
