@@ -2,8 +2,14 @@ import AppKit
 import CaptionaryCore
 import Foundation
 
-func check(_ ok: @autoclosure () throws -> Bool, _ line: Int = #line) throws {
-  if try !ok() { fatalError("Failed at line \(line)") }
+func check(
+  _ ok: @autoclosure () throws -> Bool, _ message: @autoclosure () -> String = "",
+  _ line: Int = #line
+) throws {
+  if try !ok() {
+    let detail = message()
+    fatalError("Failed at line \(line)\(detail.isEmpty ? "" : ": \(detail)")")
+  }
 }
 let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -78,7 +84,9 @@ try check(
   distributed.count <= 900 && distributed.hasPrefix("Start") && distributed.contains("Middle")
     && distributed.hasSuffix("End"))
 let output = await Pipeline(mock).run(Shot(pic, id: Disk.id(pic)!)) { _ in }
-try check(output.suggestion == "Blue test square")
+try check(
+  output.suggestion == "Blue test square",
+  "status=\(output.status) suggestion='\(output.suggestion)' reason='\(output.reason)'")
 let metadata = await Pipeline(mock).run(Shot(pic, id: Disk.id(pic)!), contentTitles: false) { _ in }
 try check(metadata.suggestion.hasPrefix("Square ") && metadata.detail == "A blue square.")
 print("Blank and capture naming tests passed")

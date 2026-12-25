@@ -1,3 +1,4 @@
+import CoreML
 import FoundationModels
 import ImageIO
 import Vision
@@ -150,6 +151,34 @@ package actor Pipeline {
     }
     return true
   }
+  private static func recognizeText(in image: CGImage) throws -> String {
+    let attempts: [(VNRequestTextRecognitionLevel, Bool)] = [
+      (.accurate, false),
+      (.accurate, true),
+      (.fast, true),
+    ]
+    var lastError: Error?
+    for (level, cpuOnly) in attempts {
+      let request = VNRecognizeTextRequest()
+      request.recognitionLevel = level
+      if cpuOnly {
+        if let cpu = try? request.supportedComputeStageDevices[.main]?.first(where: {
+          if case .cpu = $0 { return true }
+          return false
+        }) {
+          request.setComputeDevice(cpu, for: .main)
+        }
+      }
+      do {
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        return request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(
+          separator: "\n") ?? ""
+      } catch {
+        lastError = error
+      }
+    }
+    throw lastError ?? CocoaError(.fileReadUnknown)
+  }
   package func run(
     _ input: Shot, contentTitles: Bool = true, stage: @Sendable (Stage) async -> Void
   ) async -> Shot {
@@ -175,12 +204,7 @@ package actor Pipeline {
         s.tags = ["other"]
         return s
       }
-      let request = VNRecognizeTextRequest()
-      request.recognitionLevel = .accurate
-      try VNImageRequestHandler(cgImage: image).perform([request])
-      let raw =
-        request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
-        ?? ""
+      let raw = try Self.recognizeText(in: image)
       if Privacy.requiresReview(raw) {
         s.status = "Review"
         s.reason =
