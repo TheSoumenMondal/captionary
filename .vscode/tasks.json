@@ -1,0 +1,37 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build Captionary",
+            "type": "process",
+            "command": "make",
+            "args": [
+                "build"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": "$swiftc"
+        },
+        {
+            "label": "Run Captionary",
+            "type": "process",
+            "command": "make",
+            "args": [
+                "run"
+            ],
+            "problemMatcher": "$swiftc"
+        },
+        {
+            "label": "Test Captionary",
+            "type": "process",
+            "command": "make",
+            "args": [
+                "test"
+            ],
+            "group": "test",
+            "problemMatcher": "$swiftc"
+        }
+    ]
+}

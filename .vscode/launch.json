@@ -1,0 +1,13 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug Captionary",
+            "type": "swift",
+            "request": "launch",
+            "preLaunchTask": "Build Captionary",
+            "program": "${workspaceFolder}/.build/debug/Captionary.app/Contents/MacOS/Captionary",
+            "cwd": "${workspaceFolder}"
+        }
+    ]
+}
