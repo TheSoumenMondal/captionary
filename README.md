@@ -9,11 +9,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TheSoumenMondal/captionary/releases/latest"><strong>Download Latest Release</strong></a>
+  <a href="https://github.com/TheSoumenMondal/captionary/releases/latest/download/Captionary-v1.0.2-arm64.dmg"><strong>Download Captionary v1.0.2 (.dmg)</strong></a>
   ·
-  <a href="INSTALLATION.md">Installation Guide</a>
+  <a href="https://github.com/TheSoumenMondal/captionary/releases/latest">All Release Assets</a>
   ·
-  macOS 27 · Apple Silicon (`arm64`) · 100% Offline
+  <a href="INSTALLATION.md">Full Installation Guide</a>
+  <br>
+  macOS 27+ · Apple Silicon (<code>arm64</code>) · 100% Offline
 </p>
 
 ---
@@ -37,29 +39,69 @@ Captionary watches your screenshot folders, uses Apple's on-device `SystemLangua
 | **CPU architecture** | **Apple Silicon (`arm64`) only** (Intel `x86_64` is not supported because Apple Intelligence / macOS 27 require Apple Silicon) |
 | **Apple Intelligence** | Required (on-device model must be downloaded) |
 
-## Installation
+## How to Install on Mac
 
-See **[INSTALLATION.md](INSTALLATION.md)** for the full non-technical guide covering installation, checksum verification, Gatekeeper, upgrading, uninstalling, and troubleshooting.
+You do **not** need Xcode, developer tools, or an Apple Developer account to install Captionary.
 
-**Quick steps:**
+### 1. Download the installer
 
-1. Download `Captionary-vX.Y.Z-arm64.dmg` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/TheSoumenMondal/captionary/releases/latest).
-2. Verify download integrity:
-   ```sh
-   cd ~/Downloads && shasum -a 256 -c SHA256SUMS.txt
-   ```
-3. Open the DMG, drag **Captionary.app** to **Applications**, eject the disk image, and launch Captionary.
-4. Click **Choose Screenshot Folder…** (or the blue **Add Folder** button on Overview). Existing screenshots are recorded as a baseline and left untouched.
-5. *(Optional)* Press **Shift–Command–5 → Options → Save to → Other Location** and pick that folder so new screenshots are processed automatically.
+Open the [latest GitHub Release](https://github.com/TheSoumenMondal/captionary/releases/latest) and download both files:
 
-### Security & Gatekeeper Notice
+- **`Captionary-v1.0.2-arm64.dmg`** (or the newest `Captionary-vX.Y.Z-arm64.dmg`)
+- **`SHA256SUMS.txt`** *(optional, for verifying download integrity)*
 
-Captionary is free and open source, distributed **without a paid Apple Developer membership**. Release binaries are **ad-hoc signed** and **not notarized by Apple**.
+> **Tip:** To check if your Mac uses Apple Silicon, click the Apple menu (** → About This Mac**) and look for **Chip: Apple M1** (or M2, M3, M4, etc.). Intel Macs are not supported.
 
-- **SHA-256 verification** confirms download integrity (the file matches the published artifact). It does **not** prove Apple-verified developer identity.
-- macOS Gatekeeper may display an unverified developer warning on first launch. Captionary never disables Gatekeeper or strips quarantine attributes automatically.
-- Review Apple's official guide: [Open apps safely on your Mac](https://support.apple.com/en-us/102445).
-- Prefer not to run an unnotarized binary? [Build from source](#build-from-source) below.
+### 2. Verify the download *(recommended)*
+
+Open **Terminal** (`⌘Space`, type `Terminal`, press Return) and run:
+
+```sh
+cd ~/Downloads
+shasum -a 256 -c SHA256SUMS.txt
+```
+
+Confirm the output ends with **`OK`** (for example, `Captionary-v1.0.2-arm64.dmg: OK`). Do not open the installer if it says `FAILED`.
+
+> **Note:** A matching SHA-256 checksum confirms **download integrity** (the file matches what GitHub Actions built). It does **not** mean the app is notarized by Apple.
+
+### 3. Install Captionary
+
+1. Double-click **`Captionary-v1.0.2-arm64.dmg`** in your **Downloads** folder.
+2. In the window that opens, **drag `Captionary.app` onto the `Applications` folder shortcut**.
+   - *(No admin password? You can copy it into `~/Applications` instead.)*
+3. Right-click the mounted **Captionary** disk icon on your Desktop or in Finder's sidebar and select **Eject**.
+4. Open **Applications** in Finder and double-click **Captionary**.
+
+### 4. First launch & macOS Gatekeeper warning
+
+Because Captionary is free and open source (**no paid Apple Developer membership**), release builds are **ad-hoc signed** and **not notarized by Apple**.
+
+When you open Captionary for the first time, macOS may display a warning that it cannot verify the developer or that the app is not from an identified developer. If that happens:
+
+1. Click **Done** (or **OK**) on the dialog.
+2. Open **System Settings → Privacy & Security**.
+3. Scroll down to the **Security** section and find the message about **Captionary**.
+4. Click **Open Anyway**, then confirm when prompted (you may be asked for your Mac login password or Touch ID).
+5. You only need to do this once per version.
+
+Captionary never disables Gatekeeper, strips quarantine attributes automatically, or modifies macOS security settings. See Apple's official guide for more details: [Open apps safely on your Mac](https://support.apple.com/en-us/102445).
+
+> Prefer not to run an unnotarized download? You can compile it locally in two commands — see [Build from Source](#build-from-source) below.
+
+### 5. First-time setup
+
+1. When Captionary opens, click **Choose Screenshot Folder…** (or the blue **Add Folder** button on **Overview**) and select a local folder.
+   - Existing screenshots in that folder are recorded as a baseline and **keep their current names**.
+2. *(Optional)* To auto-rename new macOS screenshots as you take them, press **Shift–Command–5**, click **Options → Save to → Other Location**, and pick that same folder.
+3. Make sure **Auto-Rename** is toggled on for that folder chip.
+
+### Updating & Uninstalling
+
+- **Update:** Quit Captionary (`⌘Q`), download and open the latest `.dmg`, drag **Captionary.app** into **Applications**, and choose **Replace**. Your history, index, and settings are kept.
+- **Uninstall:** Quit Captionary and drag **Captionary.app** from **Applications** to the **Trash**. Your screenshots are never deleted. *(Optional: remove `~/Library/Containers/com.soumen.Captionary` to clear saved preferences and the search index.)*
+
+For full troubleshooting, provenance attestation verification (`gh attestation verify`), and known limitations, see **[INSTALLATION.md](INSTALLATION.md)**.
 
 ## Build from Source
 
