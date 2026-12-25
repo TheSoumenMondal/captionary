@@ -91,11 +91,9 @@ If you prefer **not** to run an unnotarized binary downloaded from the internet,
 
 ## Updating Captionary
 
-1. Quit Captionary if it is running (`Captionary → Quit Captionary` or `⌘Q`).
-2. Download the latest `Captionary-vX.Y.Z-arm64.dmg` and `SHA256SUMS.txt`.
-3. Verify the checksum with `shasum -a 256 -c SHA256SUMS.txt`.
-4. Open the DMG and drag the new **Captionary.app** into **Applications**, choosing **Replace**.
-5. Eject the DMG and relaunch Captionary.
+**From the app:** Click **Check for Updates** at the bottom of the left sidebar. Captionary checks the latest stable GitHub release, downloads the Apple Silicon DMG to **Downloads**, verifies its SHA-256 against `SHA256SUMS.txt`, and opens the styled Finder installer window. Quit Captionary (`⌘Q`), then drag the new **Captionary.app** onto **Applications** and choose **Replace**. Eject the DMG and relaunch Captionary.
+
+**Manually:** Download the latest `Captionary-vX.Y.Z-arm64.dmg` and `SHA256SUMS.txt`, verify with `shasum -a 256 -c SHA256SUMS.txt`, then open the DMG and drag **Captionary.app** to **Applications**, choosing **Replace**.
 
 Your settings, watched-folder bookmarks, and search index are stored in your user sandbox container and are preserved across updates. If macOS asks for folder access again (which can happen with ad-hoc signed builds), click **Reauthorize…** on the folder chip in Overview.
 
@@ -141,7 +139,7 @@ Output is written to `dist/Captionary-v<version>-arm64.dmg` and `dist/SHA256SUMS
 
 ## Testing Status & Known Limitations
 
-- **Verified locally** on Apple Silicon (`arm64`) running macOS 27.3.1: unit/safety tests, release build, ad-hoc code signing, entitlements verification, DMG creation (`diskutil image`), `hdiutil verify`, read-only DMG mount verification, embedded app signature check, and SHA-256 verification.
+- **Verified locally** on Apple Silicon (`arm64`) running macOS 27.3.1: unit/safety tests, release build, ad-hoc code signing, entitlements verification, HFS+ DMG creation with Finder background metadata, `hdiutil verify`, read-only DMG mount verification, embedded app signature check, and SHA-256 verification.
 - **Not yet tested on a separate clean Mac** without developer tools installed.
 - **Not supported:** Intel (`x86_64`) Macs and macOS versions earlier than macOS 27.0.
 - **Not notarized:** Ad-hoc signing only; macOS may show a Gatekeeper warning on first launch.

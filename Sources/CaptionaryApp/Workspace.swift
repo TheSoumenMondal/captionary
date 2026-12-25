@@ -149,6 +149,8 @@ struct Sidebar: View {
         )
       }
       ProgressPanel(m: m)
+      Divider().padding(.horizontal, 10)
+      UpdateControl(m: m)
     }
   }
 }

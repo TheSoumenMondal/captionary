@@ -29,7 +29,7 @@ if [[ "$arch" != "arm64" ]]; then
 fi
 
 dmg_name="Captionary-${version}-${arch}.dmg"
-dist_dir="dist"
+dist_dir="${DIST_DIR:-dist}"
 mkdir -p "$dist_dir"
 dmg_path="$dist_dir/$dmg_name"
 checksum_path="$dist_dir/SHA256SUMS.txt"
@@ -47,62 +47,77 @@ cleanup() {
 }
 trap cleanup EXIT
 
-mkdir -p "$stage_dir"
+style_finder_window() {
+  if ! osascript - "$mount_dir" <<'APPLESCRIPT'
+on run argv
+  set mountPath to item 1 of argv
+  set backgroundFile to (POSIX file (mountPath & "/.background/InstallerBackground.png")) as alias
+  tell application "Finder"
+    activate
+    open (POSIX file mountPath as alias)
+    delay 2
+    set installerWindow to container window of disk "Captionary"
+    set current view of installerWindow to icon view
+    set bounds of installerWindow to {220, 160, 880, 580}
+    set options to icon view options of installerWindow
+    set arrangement of options to not arranged
+    set icon size of options to 112
+    set background picture of options to backgroundFile
+    delay 3
+    close front Finder window
+  end tell
+end run
+APPLESCRIPT
+  then
+    echo "Warning: Finder could not configure the installer window; continuing with the standard DMG layout." >&2
+  elif [[ ! -s "$mount_dir/.DS_Store" ]]; then
+    echo "Warning: Finder did not save installer layout metadata; the DMG background may not appear." >&2
+  fi
+}
+
+mkdir -p "$stage_dir/.background"
 ditto "$app" "$stage_dir/Captionary.app"
 ln -s /Applications "$stage_dir/Applications"
 cp "$icon" "$stage_dir/.VolumeIcon.icns"
+swift scripts/InstallerBackground.swift Resources/InstallerBackground.png
+cp Resources/InstallerBackground.png "$stage_dir/.background/InstallerBackground.png"
 
 rm -f "$dmg_path"
 
-# Prefer modern 'diskutil image' (macOS 27+) to avoid hdiutil deprecation warnings.
-if diskutil image --help >/dev/null 2>&1; then
-  diskutil image create from --format RAW --volumeName "Captionary" "$stage_dir" "$raw_dmg" >/dev/null
-  mount_dir="$work_dir/mount"
-  mkdir -p "$mount_dir"
-  diskutil image attach --nobrowse --mountPoint "$mount_dir" "$raw_dmg" >/dev/null
-  if command -v SetFile >/dev/null 2>&1; then
-    SetFile -c icnC "$mount_dir/.VolumeIcon.icns" >/dev/null 2>&1 || true
-    SetFile -a C "$mount_dir" >/dev/null 2>&1 || true
-  fi
-  sync
-  diskutil eject "$mount_dir" >/dev/null
-  mount_dir=""
-
-  diskutil image create from --format UDZO "$raw_dmg" "$dmg_path" >/dev/null
-  hdiutil verify "$dmg_path" >/dev/null
-
-  mount_dir="$work_dir/verify"
-  mkdir -p "$mount_dir"
-  diskutil image attach --readOnly --nobrowse --mountPoint "$mount_dir" "$dmg_path" >/dev/null
-else
-  hdiutil create \
-    -volname "Captionary" \
-    -srcfolder "$stage_dir" \
-    -fs HFS+ \
-    -format UDRW \
-    -ov \
-    "$raw_dmg" >/dev/null
-  mount_dir="$work_dir/mount"
-  mkdir -p "$mount_dir"
-  hdiutil attach "$raw_dmg" -readwrite -noverify -nobrowse -mountpoint "$mount_dir" >/dev/null
-  if command -v SetFile >/dev/null 2>&1; then
-    SetFile -c icnC "$mount_dir/.VolumeIcon.icns" >/dev/null 2>&1 || true
-    SetFile -a C "$mount_dir" >/dev/null 2>&1 || true
-  fi
-  sync
-  hdiutil detach "$mount_dir" >/dev/null
-  mount_dir=""
-
-  hdiutil convert "$raw_dmg" -format UDZO -imagekey zlib-level=9 -ov -o "$dmg_path" >/dev/null
-  hdiutil verify "$dmg_path" >/dev/null
-
-  mount_dir="$work_dir/verify"
-  mkdir -p "$mount_dir"
-  hdiutil attach "$dmg_path" -readonly -noverify -nobrowse -mountpoint "$mount_dir" >/dev/null
+# HFS+ is required here: Finder did not persist the custom .DS_Store layout
+# when the writable staging image was APFS, so the installer background vanished.
+hdiutil create \
+  -volname "Captionary" \
+  -srcfolder "$stage_dir" \
+  -fs HFS+ \
+  -format UDRW \
+  -ov \
+  "$raw_dmg" >/dev/null
+mount_dir="$work_dir/mount"
+mkdir -p "$mount_dir"
+hdiutil attach "$raw_dmg" -readwrite -noverify -nobrowse -mountpoint "$mount_dir" >/dev/null
+if command -v SetFile >/dev/null 2>&1; then
+  SetFile -c icnC "$mount_dir/.VolumeIcon.icns" >/dev/null 2>&1 || true
+  SetFile -a C "$mount_dir" >/dev/null 2>&1 || true
 fi
+style_finder_window
+sync
+hdiutil detach "$mount_dir" >/dev/null
+mount_dir=""
+
+hdiutil convert "$raw_dmg" -format UDZO -imagekey zlib-level=9 -ov -o "$dmg_path" >/dev/null
+hdiutil verify "$dmg_path" >/dev/null
+
+mount_dir="$work_dir/verify"
+mkdir -p "$mount_dir"
+hdiutil attach "$dmg_path" -readonly -noverify -nobrowse -mountpoint "$mount_dir" >/dev/null
 
 if [[ ! -d "$mount_dir/Captionary.app" ]]; then
   echo "Error: Captionary.app is missing from the DMG." >&2
+  exit 1
+fi
+if [[ ! -s "$mount_dir/.DS_Store" || ! -f "$mount_dir/.background/InstallerBackground.png" ]]; then
+  echo "Error: The styled Finder installer background is missing from the DMG." >&2
   exit 1
 fi
 if [[ ! -L "$mount_dir/Applications" || "$(readlink "$mount_dir/Applications")" != "/Applications" ]]; then
@@ -117,11 +132,7 @@ if [[ "$dmg_app_version" != "$app_version" ]]; then
 fi
 
 codesign --verify --strict --verbose=2 "$mount_dir/Captionary.app"
-if diskutil image --help >/dev/null 2>&1; then
-  diskutil eject "$mount_dir" >/dev/null
-else
-  hdiutil detach "$mount_dir" >/dev/null
-fi
+hdiutil detach "$mount_dir" >/dev/null
 mount_dir=""
 
 # Generate and verify SHA-256 checksums using basenames so users can verify directly.

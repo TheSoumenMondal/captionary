@@ -58,6 +58,8 @@ import SwiftUI
   var total = 0
   var done = 0
   var failed = 0
+  var updateStatus: UpdateStatus = .idle
+  @ObservationIgnored var updateTask: Task<Void, Never>?
   var stage = Stage.reading
   var preparingNames = false
   var proposals = [Shot]()

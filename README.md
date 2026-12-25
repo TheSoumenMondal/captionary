@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TheSoumenMondal/captionary/releases/latest/download/Captionary-v1.0.3-arm64.dmg"><strong>Download Captionary v1.0.3 (.dmg)</strong></a>
+  <a href="https://github.com/TheSoumenMondal/captionary/releases/latest/download/Captionary-v1.0.4-arm64.dmg"><strong>Download Captionary v1.0.4 (.dmg)</strong></a>
   ·
   <a href="https://github.com/TheSoumenMondal/captionary/releases/latest">All Release Assets</a>
   ·
@@ -20,7 +20,7 @@
 
 ---
 
-Captionary watches your screenshot folders, uses Apple's on-device `SystemLanguageModel` and Vision to understand each capture, renames files cleanly, and indexes their text and descriptions in SQLite FTS5—with zero third-party packages, zero network entitlements, and no cloud uploads.
+Captionary watches your screenshot folders, uses Apple's on-device `SystemLanguageModel` and Vision to understand each capture, renames files cleanly, and indexes their text and descriptions in SQLite FTS5—with zero third-party packages and no image or text uploads. Network access is used only when you request a GitHub release check.
 
 ## Features
 
@@ -28,7 +28,7 @@ Captionary watches your screenshot folders, uses Apple's on-device `SystemLangua
 - **Per-folder Auto-Rename:** Watch multiple folders with compact chips and independent Auto-Rename switches. Existing files keep their names when you add a folder.
 - **Full-text search:** SQLite FTS5 indexes recognized text, AI descriptions, tags, and filenames with highlighted snippets, filters, and saved searches. Index existing images without renaming them.
 - **Bulk & Finder renaming:** Drag and drop images/folders, press `⌘I`, multi-select in the library, or use **Finder → Services → Rename Photos with Captionary** to preview and apply names across folders. Supports PNG, JPEG, HEIC, TIFF, GIF, and WebP.
-- **Native macOS workspace:** Compact grid and list views, Quick Look preview (`Space` / double-click), arrow-key navigation, **Needs Review**, **Collections**, menu bar controls, and an animated bottom-left progress indicator.
+- **Native macOS workspace:** Compact grid and list views, Quick Look preview (`Space` / double-click), arrow-key navigation, **Needs Review**, **Collections**, menu bar controls, an animated bottom-left progress indicator, and a one-click GitHub release checker that verifies installer SHA-256 before opening it.
 - **Privacy & file safety:** App-sandboxed with security-scoped bookmarks, exclusive renames (never overwrites), extended-attribute loop protection, Undo to original filenames, Move to Trash with confirmation, and deterministic filtering for credentials, payment cards, and IDs.
 
 ## Supported Platforms
@@ -47,7 +47,7 @@ You do **not** need Xcode, developer tools, or an Apple Developer account to ins
 
 Open the [latest GitHub Release](https://github.com/TheSoumenMondal/captionary/releases/latest) and download both files:
 
-- **`Captionary-v1.0.3-arm64.dmg`** (or the newest `Captionary-vX.Y.Z-arm64.dmg`)
+- **`Captionary-v1.0.4-arm64.dmg`** (or the newest `Captionary-vX.Y.Z-arm64.dmg`)
 - **`SHA256SUMS.txt`** *(optional, for verifying download integrity)*
 
 > **Tip:** To check if your Mac uses Apple Silicon, click the Apple menu (** → About This Mac**) and look for **Chip: Apple M1** (or M2, M3, M4, etc.). Intel Macs are not supported.
@@ -61,13 +61,13 @@ cd ~/Downloads
 shasum -a 256 -c SHA256SUMS.txt
 ```
 
-Confirm the output ends with **`OK`** (for example, `Captionary-v1.0.3-arm64.dmg: OK`). Do not open the installer if it says `FAILED`.
+Confirm the output ends with **`OK`** (for example, `Captionary-v1.0.4-arm64.dmg: OK`). Do not open the installer if it says `FAILED`.
 
 > **Note:** A matching SHA-256 checksum confirms **download integrity** (the file matches what GitHub Actions built). It does **not** mean the app is notarized by Apple.
 
 ### 3. Install Captionary
 
-1. Double-click **`Captionary-v1.0.3-arm64.dmg`** in your **Downloads** folder.
+1. Double-click **`Captionary-v1.0.4-arm64.dmg`** in your **Downloads** folder.
 2. In the window that opens, **drag `Captionary.app` onto the `Applications` folder shortcut**.
    - *(No admin password? You can copy it into `~/Applications` instead.)*
 3. Right-click the mounted **Captionary** disk icon on your Desktop or in Finder's sidebar and select **Eject**.
@@ -98,7 +98,7 @@ Captionary never disables Gatekeeper, strips quarantine attributes automatically
 
 ### Updating & Uninstalling
 
-- **Update:** Quit Captionary (`⌘Q`), download and open the latest `.dmg`, drag **Captionary.app** into **Applications**, and choose **Replace**. Your history, index, and settings are kept.
+- **Update from the app:** Click **Check for Updates** at the bottom of the left sidebar. Captionary checks the latest stable GitHub release, downloads the Apple Silicon installer to **Downloads**, verifies its SHA-256 against the release checksum, and opens the styled installer window. Quit Captionary (`⌘Q`), then drag **Captionary.app** onto **Applications** and choose **Replace**. Your history, index, and settings are kept. You can also download the `.dmg` manually from the [latest release](https://github.com/TheSoumenMondal/captionary/releases/latest).
 - **Uninstall:** Quit Captionary and drag **Captionary.app** from **Applications** to the **Trash**. Your screenshots are never deleted. *(Optional: remove `~/Library/Containers/com.soumen.Captionary` to clear saved preferences and the search index.)*
 
 For full troubleshooting, provenance attestation verification (`gh attestation verify`), and known limitations, see **[INSTALLATION.md](INSTALLATION.md)**.
@@ -150,8 +150,8 @@ GitHub Actions (`.github/workflows/release.yml`) automatically builds, tests, ad
 3. Tag and push:
 
 ```sh
-git tag v1.0.3
-git push origin v1.0.3
+git tag v1.0.4
+git push origin v1.0.4
 ```
 
 You can also run the workflow manually via **Actions → Release macOS App → Run workflow** (`workflow_dispatch`) to dry-run the build without publishing.
