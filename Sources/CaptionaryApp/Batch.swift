@@ -128,72 +128,64 @@ struct Batch: View {
   }
 }
 
-struct ActivityMeter: View {
-  let fraction: Double
-  var title: String? = nil
+private struct BatchProgressBar: View {
+  let m: Model
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
   var body: some View {
-    let progress = min(max(fraction, 0), 1)
-    let percent = "\(Int(progress*100))%"
-    HStack(spacing: 4) {
-      if let title {
-        Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.85)
-        Spacer(minLength: 0)
-      }
-      Text(percent).font(
-        .system(title == nil ? .caption : .headline, design: .rounded, weight: .bold)
-      ).monospacedDigit().contentTransition(.numericText(value: progress * 100))
+    let completed = Double(m.done) + (m.active == nil ? 0 : m.stage.progress)
+    let progress = min(1, completed / Double(max(1, m.total)))
+    let percent = "\(Int(progress * 100))%"
+    let pauseLabel = m.paused ? "Resume" : "Pause"
+
+    HStack(spacing: 2) {
+      Text(percent)
+        .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
+        .contentTransition(.numericText(value: progress * 100))
+        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: progress)
+        .accessibilityLabel(m.paused || m.active == nil ? "On hold" : m.stage.rawValue)
+        .accessibilityValue(percent)
+      Spacer(minLength: 0)
+      Button {
+        m.paused.toggle()
+      } label: {
+        Label(pauseLabel, systemImage: m.paused ? "play.fill" : "pause.fill")
+          .frame(width: 28, height: 30).contentShape(.rect)
+      }.help(pauseLabel)
+      Button {
+        m.cancel()
+      } label: {
+        Label("Cancel", systemImage: "xmark")
+          .frame(width: 28, height: 30).contentShape(.rect)
+      }.help("Cancel")
     }
-    .padding(.horizontal, title == nil ? 6 : 10)
-    .frame(maxWidth: .infinity, minHeight: title == nil ? 19 : 37)
+    .font(.callout.weight(.semibold)).labelStyle(.iconOnly).buttonStyle(.plain)
+    .padding(.leading, 12).padding(.trailing, 5)
+    .frame(height: 38)
     .background {
-      GeometryReader { proxy in
-        ZStack(alignment: .leading) {
-          Capsule().fill(.primary.opacity(0.05))
-          Capsule().fill(
-            LinearGradient(
-              colors: [.indigo.opacity(0.40), .cyan.opacity(0.46)],
-              startPoint: .leading, endPoint: .trailing)
-          )
-          .overlay { Capsule().strokeBorder(.white.opacity(0.34), lineWidth: 0.8) }
-          .frame(width: proxy.size.width * progress)
-        }
-      }
+      LinearGradient(
+        colors: [
+          Color(red: 0.12, green: 0.39, blue: 0.86), Color(red: 0.35, green: 0.78, blue: 1),
+        ],
+        startPoint: .leading, endPoint: .trailing
+      )
+      .opacity(0.42)
+      .scaleEffect(x: progress, anchor: .leading)
+      .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: progress)
     }
-    .clipShape(.capsule)
-    .glassEffect(.regular, in: .capsule)
-    .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: progress)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(title ?? "Progress")
-    .accessibilityValue(percent)
+    .clipShape(.rect(cornerRadius: 8))
   }
 }
+
 struct ProgressPanel: View {
-  @Bindable var m: Model
+  let m: Model
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
   var body: some View {
-    VStack(alignment: .leading, spacing: 9) {
-      if let job = m.active ?? m.jobs.first {
-        let held = m.paused || m.active == nil
-        let value =
-          (Double(m.done) + (m.active == nil ? 0 : m.stage.progress)) / Double(max(1, m.total))
-        HStack {
-          Text(m.total > 1 ? "\(m.done) of \(m.total) done" : "Activity").fontWeight(.semibold)
-          Spacer()
-          Button(m.paused ? "Resume" : "Pause", systemImage: m.paused ? "play.fill" : "pause.fill")
-          { m.paused.toggle() }.help(m.paused ? "Resume" : "Pause")
-          Button("Cancel", systemImage: "xmark") { m.cancel() }.help("Cancel")
-        }.buttonStyle(.borderless).labelStyle(.iconOnly)
-        Text(job.shot.url.lastPathComponent).lineLimit(1).truncationMode(.middle).foregroundStyle(
-          .secondary)
-        if m.total > 1 {
-          Text("\(m.total-m.done) left · \(m.failed) failed").font(.caption).foregroundStyle(
-            .secondary)
-        }
-        if m.active == nil && !m.paused {
-          Text("Waiting for folder access or Auto-Rename").font(.caption)
-        }
-        ActivityMeter(fraction: value, title: held ? "On hold" : m.stage.rawValue)
+    let processing = m.active != nil || !m.jobs.isEmpty
+    VStack(alignment: .leading, spacing: 6) {
+      if processing {
+        BatchProgressBar(m: m)
       } else {
         HStack(spacing: 9) {
           Image(systemName: m.paused ? "pause.circle.fill" : "checkmark.circle.fill")
@@ -207,14 +199,15 @@ struct ProgressPanel: View {
           }
         }
         if m.failed > 0 { Text("\(m.failed) failed").foregroundStyle(.orange) }
-
       }
-    }.font(.callout).frame(maxWidth: .infinity, alignment: .leading).padding(12)
-      .glassEffect(.regular.tint(.indigo.opacity(0.07)), in: .rect(cornerRadius: 20))
-      .animation(
-        reduceMotion ? nil : .smooth(duration: 0.36), value: m.active == nil && m.jobs.isEmpty
-      )
-      .padding(10)
+    }
+    .font(.callout).frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, processing ? 0 : 12)
+    .padding(.vertical, processing ? 0 : 8)
+    .background { Color.clear.glassEffect(.regular, in: .rect(cornerRadius: 8)) }
+    .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: processing)
+    .padding(.horizontal, 10)
+    .padding(.bottom, 8)
   }
 }
 

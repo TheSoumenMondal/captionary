@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TheSoumenMondal/captionary/releases/latest/download/Captionary-v1.0.4-arm64.dmg"><strong>Download Captionary v1.0.4 (.dmg)</strong></a>
+  <a href="https://github.com/TheSoumenMondal/captionary/releases/latest/download/Captionary-v1.0.5-arm64.dmg"><strong>Download Captionary v1.0.5 (.dmg)</strong></a>
   ·
   <a href="https://github.com/TheSoumenMondal/captionary/releases/latest">All Release Assets</a>
   ·
@@ -47,7 +47,7 @@ You do **not** need Xcode, developer tools, or an Apple Developer account to ins
 
 Open the [latest GitHub Release](https://github.com/TheSoumenMondal/captionary/releases/latest) and download both files:
 
-- **`Captionary-v1.0.4-arm64.dmg`** (or the newest `Captionary-vX.Y.Z-arm64.dmg`)
+- **`Captionary-v1.0.5-arm64.dmg`** (or the newest `Captionary-vX.Y.Z-arm64.dmg`)
 - **`SHA256SUMS.txt`** *(optional, for verifying download integrity)*
 
 > **Tip:** To check if your Mac uses Apple Silicon, click the Apple menu (** → About This Mac**) and look for **Chip: Apple M1** (or M2, M3, M4, etc.). Intel Macs are not supported.
@@ -61,13 +61,13 @@ cd ~/Downloads
 shasum -a 256 -c SHA256SUMS.txt
 ```
 
-Confirm the output ends with **`OK`** (for example, `Captionary-v1.0.4-arm64.dmg: OK`). Do not open the installer if it says `FAILED`.
+Confirm the output ends with **`OK`** (for example, `Captionary-v1.0.5-arm64.dmg: OK`). Do not open the installer if it says `FAILED`.
 
 > **Note:** A matching SHA-256 checksum confirms **download integrity** (the file matches what GitHub Actions built). It does **not** mean the app is notarized by Apple.
 
 ### 3. Install Captionary
 
-1. Double-click **`Captionary-v1.0.4-arm64.dmg`** in your **Downloads** folder.
+1. Double-click **`Captionary-v1.0.5-arm64.dmg`** in your **Downloads** folder.
 2. In the window that opens, **drag `Captionary.app` onto the `Applications` folder shortcut**.
    - *(No admin password? You can copy it into `~/Applications` instead.)*
 3. Right-click the mounted **Captionary** disk icon on your Desktop or in Finder's sidebar and select **Eject**.
@@ -150,8 +150,8 @@ GitHub Actions (`.github/workflows/release.yml`) automatically builds, tests, ad
 3. Tag and push:
 
 ```sh
-git tag v1.0.4
-git push origin v1.0.4
+git tag v1.0.5
+git push origin v1.0.5
 ```
 
 You can also run the workflow manually via **Actions → Release macOS App → Run workflow** (`workflow_dispatch`) to dry-run the build without publishing.

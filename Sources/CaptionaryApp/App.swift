@@ -137,6 +137,7 @@ private struct WindowWidthClamp: NSViewRepresentable {
           minWidth: WindowLayout.minWidth, maxWidth: WindowLayout.maxWidth,
           minHeight: WindowLayout.minHeight
         )
+        .containerBackground(.thinMaterial, for: .window)
         .background(WindowWidthClamp())
         #if DEBUG
           .task { await model.smoke() }
@@ -210,7 +211,6 @@ struct Root: View {
       .frame(maxWidth: WindowLayout.maxContentWidth, maxHeight: .infinity)
       .padding([.horizontal, .bottom], 8)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
       .onAppear {
         m.reveal = { [openWindow] in
           openWindow(id: "library")

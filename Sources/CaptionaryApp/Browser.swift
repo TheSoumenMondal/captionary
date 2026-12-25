@@ -49,7 +49,9 @@ extension Model {
         guard Disk.id(s.url) == s.id else { throw CocoaError(.fileNoSuchFile) }
         try FileManager.default.trashItem(at: s.url, resultingItemURL: nil)
         s.status = "Trashed"
-        save(s)
+        shots.removeAll { $0.id == s.id }
+        try db?.remove(s.id)
+        selected.remove(s.id)
       } catch { self.error = error.localizedDescription }
     }
     deleting = []
@@ -75,6 +77,28 @@ struct Overview: View {
     }.padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 8)
   }
 }
+private struct ImageProgressRing: View {
+  let stage: Stage
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    Circle()
+      .stroke(.secondary.opacity(0.25), lineWidth: 2.5)
+      .overlay {
+        Circle()
+          .trim(from: 0, to: stage.progress)
+          .stroke(.blue, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+          .rotationEffect(.degrees(-90))
+          .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: stage)
+      }
+      .frame(width: 14, height: 14)
+      .padding(2)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(stage.rawValue)
+      .accessibilityValue(stage.progress.formatted(.percent))
+  }
+}
+
 struct ItemStatus: View {
   var statusIcon: String {
     switch s.status {
@@ -89,7 +113,7 @@ struct ItemStatus: View {
   let s: Shot
   var body: some View {
     if m.active?.shot.id == s.id {
-      ActivityMeter(fraction: m.stage.progress).frame(width: 76)
+      ImageProgressRing(stage: m.stage)
     } else if m.busy(s.id) {
       Label("Queued", systemImage: "clock").font(.caption).foregroundStyle(.secondary)
     } else {
@@ -209,6 +233,14 @@ struct Browser: View {
           ).labelStyle(.iconOnly).help("Show all folders")
         }
         Spacer()
+        if !items.isEmpty {
+          Button(selection.count == items.count ? "Clear selection" : "Select All") {
+            m.selected = selection.count == items.count ? [] : Set(items.map(\.id))
+          }
+          .controlSize(.small)
+          .help(
+            selection.count == items.count ? "Clear selection (Escape)" : "Select every item (⌘A)")
+        }
         if m.page == .overview && selection.isEmpty {
           let old = m.shots.filter(CaptureTitle.isLegacy)
           if !old.isEmpty {
@@ -246,6 +278,20 @@ struct Browser: View {
       m.selected = []
       return .handled
     }
+    .onKeyPress(phases: .down) { key in
+      let hasCommand = key.modifiers.contains(.command)
+      let hasControl = key.modifiers.contains(.control)
+      if key.characters.lowercased() == "a", hasCommand || hasControl {
+        m.selected = Set(items.map(\.id))
+        return .handled
+      }
+      if key.key == .delete {
+        guard !selection.isEmpty else { return .ignored }
+        m.deleting = selection
+        return .handled
+      }
+      return .ignored
+    }
     .quickLookPreview($m.preview, in: items.map(\.url))
     .onKeyPress(.space) {
       if let s = selection.first {
@@ -276,6 +322,7 @@ struct Browser: View {
           }.padding(4)
         }
         .focusable()
+        .focusEffectDisabled()
         .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { key in
           let columns = max(1, Int((geo.size.width + 4) / 156))
           let delta =
@@ -292,6 +339,7 @@ struct Browser: View {
   }
   func card(_ s: Shot) -> some View {
     let selected = m.selected.contains(s.id)
+    let busy = m.busy(s.id)
     return VStack(alignment: .leading, spacing: 5) {
       Thumbnail(s: s, size: 384).padding(5).frame(height: 84).background(.primary.opacity(0.045))
         .clipShape(.rect(cornerRadius: 10))
@@ -300,10 +348,14 @@ struct Browser: View {
             selected ? Color.accentColor : Color.secondary.opacity(0.18),
             lineWidth: selected ? 2 : 1)
         }
-        .overlay(alignment: .bottomTrailing) {
-          if m.busy(s.id)
-            || ["Review", "Failed", "Trashed", "Missing", "Undone"].contains(s.status)
-          {
+        .overlay(alignment: busy ? .bottomLeading : .bottomTrailing) {
+          if busy {
+            ItemStatus(m: m, s: s)
+              .labelStyle(.iconOnly)
+              .frame(width: 24, height: 24)
+              .background(.regularMaterial, in: .circle)
+              .padding(5)
+          } else if ["Review", "Failed", "Trashed", "Missing", "Undone"].contains(s.status) {
             ItemStatus(m: m, s: s).padding(2).background(.regularMaterial, in: .capsule).padding(4)
           }
         }

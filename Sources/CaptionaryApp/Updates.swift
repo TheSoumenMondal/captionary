@@ -41,7 +41,7 @@ enum UpdateStatus: Equatable {
     case .idle: "Check for Updates"
     case .checking: "Checking for Updates…"
     case .downloading: "Downloading Update…"
-    case .upToDate: "You're up to date"
+    case .upToDate: "Up to date"
     case .installerOpened: "Installer Opened"
     case .failed: "Update Check Failed"
     }
@@ -52,7 +52,7 @@ enum UpdateStatus: Equatable {
     case .idle: "Check GitHub for the latest Captionary release."
     case .checking: "Looking for a newer Captionary release…"
     case .downloading: "Verifying and downloading the installer…"
-    case .upToDate: "You're using the latest version of Captionary."
+    case .upToDate: "You're using the latest version of Captionary. Returning to Check for Updates…"
     case .installerOpened(let version):
       "Captionary \(version) is open. Quit Captionary, then drag it to Applications and choose Replace."
     case .failed(let message): message
@@ -71,8 +71,20 @@ enum UpdateStatus: Equatable {
 }
 
 extension Model {
+  func scheduleUpdateReset() {
+    updateResetTask?.cancel()
+    updateResetTask = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(3))
+      guard !Task.isCancelled else { return }
+      self?.updateStatus = .idle
+      self?.updateResetTask = nil
+    }
+  }
+
   func checkForUpdates() {
     guard !updateStatus.isBusy else { return }
+    updateResetTask?.cancel()
+    updateResetTask = nil
     updateStatus = .checking
     updateTask = Task { [weak self] in
       await self?.performUpdateCheck()
@@ -86,6 +98,7 @@ extension Model {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
       guard !release.prerelease, isNewer(release.tagName, than: currentVersion) else {
         updateStatus = .upToDate
+        scheduleUpdateReset()
         updateTask = nil
         return
       }
@@ -132,6 +145,7 @@ extension Model {
       }
       updateStatus = .installerOpened(
         release.tagName.hasPrefix("v") ? String(release.tagName.dropFirst()) : release.tagName)
+      scheduleUpdateReset()
     } catch is CancellationError {
       updateStatus = .idle
     } catch {
@@ -249,39 +263,43 @@ struct UpdateControl: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       Button(action: m.checkForUpdates) {
-        HStack(spacing: 9) {
+        HStack(spacing: 7) {
           if m.updateStatus.isBusy {
-            ProgressView().controlSize(.small).frame(width: 16)
+            ProgressView().controlSize(.small).frame(width: 14)
           } else {
-            Image(systemName: m.updateStatus.symbol).frame(width: 16)
+            Image(systemName: m.updateStatus.symbol).frame(width: 14)
           }
           Text(m.updateStatus.title).lineLimit(1)
-          Spacer(minLength: 0)
         }
-        .font(.callout.weight(.medium))
-        .foregroundStyle(.primary)
-        .padding(.horizontal, 11)
-        .frame(height: 34)
-        .contentShape(.rect(cornerRadius: 8))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 3)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.bordered)
+      .controlSize(.regular)
       .disabled(m.updateStatus.isBusy)
       .help(m.updateStatus.detail)
       .accessibilityHint(m.updateStatus.detail)
 
-      if case .idle = m.updateStatus {
-        EmptyView()
-      } else {
+      switch m.updateStatus {
+      case .failed:
+        Text(m.updateStatus.detail)
+          .font(.caption2)
+          .foregroundStyle(.red)
+          .lineLimit(3)
+          .padding(.horizontal, 11)
+      case .installerOpened:
         Text(m.updateStatus.detail)
           .font(.caption2)
           .foregroundStyle(.secondary)
-          .lineLimit(2)
+          .lineLimit(3)
           .padding(.horizontal, 11)
-          .accessibilityAddTraits(.updatesFrequently)
+      default:
+        EmptyView()
       }
     }
     .padding(.horizontal, 10)
     .padding(.top, 7)
     .padding(.bottom, 8)
   }
+
 }
