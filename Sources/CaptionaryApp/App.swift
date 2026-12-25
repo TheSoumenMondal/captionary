@@ -20,15 +20,93 @@ enum Page: String, CaseIterable, Identifiable {
     }
   }
 }
+private enum WindowLayout {
+  static let minWidth: CGFloat = 768  // md
+  static let defaultWidth: CGFloat = 960
+  static let maxWidth: CGFloat = 1024  // lg
+  static let minHeight: CGFloat = 540
+  static let defaultHeight: CGFloat = 660
+  static let maxContentWidth: CGFloat = 768  // md
+}
+
+private struct WindowWidthClamp: NSViewRepresentable {
+  func makeNSView(context: Context) -> ClampView { ClampView() }
+  func updateNSView(_ view: ClampView, context: Context) { view.apply() }
+
+  final class ClampView: NSView {
+    private weak var observedWindow: NSWindow?
+    private var resizeObserver: NSObjectProtocol?
+
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      guard observedWindow !== window else { return }
+      if let resizeObserver { NotificationCenter.default.removeObserver(resizeObserver) }
+      resizeObserver = nil
+      observedWindow = window
+      guard let window else { return }
+      apply(to: window)
+      resizeObserver = NotificationCenter.default.addObserver(
+        forName: NSWindow.didResizeNotification, object: window, queue: .main
+      ) { [weak self, weak window] _ in
+        MainActor.assumeIsolated {
+          guard let self, let window else { return }
+          if window.frame.width > WindowLayout.maxWidth { self.apply(to: window) }
+        }
+      }
+      DispatchQueue.main.async { [weak self, weak window] in
+        guard let self, let window else { return }
+        self.apply(to: window)
+      }
+    }
+
+    func apply() {
+      if let window { apply(to: window) }
+    }
+
+    private func apply(to window: NSWindow) {
+      let minSize = NSSize(width: WindowLayout.minWidth, height: WindowLayout.minHeight)
+      let maxSize = NSSize(width: WindowLayout.maxWidth, height: 10000)
+      if window.minSize != minSize { window.minSize = minSize }
+      if window.maxSize != maxSize { window.maxSize = maxSize }
+      if window.contentMinSize != minSize { window.contentMinSize = minSize }
+      if window.contentMaxSize != maxSize { window.contentMaxSize = maxSize }
+      if !window.collectionBehavior.contains(.fullScreenNone) {
+        window.collectionBehavior.remove(.fullScreenPrimary)
+        window.collectionBehavior.insert(.fullScreenNone)
+      }
+      if window.frame.width > WindowLayout.maxWidth {
+        var frame = window.frame
+        let centerX = frame.midX
+        frame.size.width = WindowLayout.maxWidth
+        frame.origin.x = centerX - frame.size.width / 2
+        if let visible = window.screen?.visibleFrame {
+          frame.origin.x = min(max(frame.origin.x, visible.minX), visible.maxX - frame.size.width)
+        }
+        window.setFrame(frame, display: true)
+      }
+    }
+
+    isolated deinit {
+      if let resizeObserver { NotificationCenter.default.removeObserver(resizeObserver) }
+    }
+  }
+}
+
 @main struct Captionary: App {
   let model = Model()
   var body: some Scene {
     Window("Captionary", id: "library") {
-      Root(m: model).frame(minWidth: 840, maxWidth: 1280, minHeight: 560)
+      Root(m: model)
+        .frame(
+          minWidth: WindowLayout.minWidth, maxWidth: WindowLayout.maxWidth,
+          minHeight: WindowLayout.minHeight
+        )
+        .background(WindowWidthClamp())
         #if DEBUG
           .task { await model.smoke() }
         #endif
     }
+    .windowResizability(.contentSize)
     .commands {
       CommandGroup(after: .newItem) {
         Button("Rename Photos…") {
@@ -44,7 +122,7 @@ enum Page: String, CaseIterable, Identifiable {
         }.keyboardShortcut(",")
       }
     }
-    .defaultSize(width: 1040, height: 700)
+    .defaultSize(width: WindowLayout.defaultWidth, height: WindowLayout.defaultHeight)
     MenuBarExtra("Captionary", systemImage: "captions.bubble") { MenuContent(m: model) }
   }
 }
@@ -53,7 +131,7 @@ struct Root: View {
   @Bindable var m: Model
   var body: some View {
     NavigationSplitView {
-      Sidebar(m: m).navigationSplitViewColumnWidth(min: 188, ideal: 208, max: 260)
+      Sidebar(m: m).navigationSplitViewColumnWidth(min: 184, ideal: 204, max: 232)
     } detail: {
       Group {
         if m.page == .history {
@@ -70,8 +148,9 @@ struct Root: View {
           Overview(m: m)
         }
       }
-      .frame(maxWidth: 1052, maxHeight: .infinity)
+      .frame(maxWidth: WindowLayout.maxContentWidth, maxHeight: .infinity)
       .padding([.horizontal, .bottom], 8)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
       .onAppear {
         m.reveal = { [openWindow] in
