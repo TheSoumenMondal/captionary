@@ -149,16 +149,17 @@ jobs:
           ---
           EOF
 
-          prerelease_flag=()
+          args=(
+            "$VERSION"
+            "dist/${DMG_NAME}"
+            "dist/SHA256SUMS.txt"
+            --verify-tag
+            --title "Captionary ${VERSION}"
+            --notes-file "$notes_file"
+            --generate-notes
+          )
           if [[ "$VERSION" == *-* ]]; then
-            prerelease_flag+=(--prerelease)
+            args+=(--prerelease)
           fi
 
-          gh release create "$VERSION" \
-            "dist/${DMG_NAME}" \
-            "dist/SHA256SUMS.txt" \
-            --verify-tag \
-            --title "Captionary ${VERSION}" \
-            --notes-file "$notes_file" \
-            --generate-notes \
-            "${prerelease_flag[@]}"
+          gh release create "${args[@]}"
